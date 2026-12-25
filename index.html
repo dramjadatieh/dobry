@@ -40,7 +40,7 @@ audio { width:100%; margin-top:10px; }
 </section>
 <section>
   <h2>2. هل التلفون بيفهمك؟</h2>
-  <p class="m">اسمع الجملة من فوق أول، وبعدها اكبس "احكي" وقولها.</p>
+  <p class="m">مش لازم تعرف تقرأ روسي. اكبس "اسمع"، وقلّد الصوت زي الببغاء، وبعدها اكبس "احكي" وقولها. اللفظ بالعربي مكتوب ليساعدك.</p>
   <div id="hear"></div>
 </section>
 <section>
@@ -149,8 +149,10 @@ LINES.forEach((line, i) => {
   $('say').append(a);
 
   const h = document.createElement('div'); h.className = 'item';
-  h.innerHTML = `${text}<div class="row"><button class="main">احكي</button></div><div class="out" aria-live="polite"></div>`;
-  const hb = h.querySelector('button');
+  h.innerHTML = `${text}<div class="c" style="font-size:20px">${line.p}</div><div class="c m">${line.ar}</div>
+    <div class="row"><button>اسمع</button><button>ببطء</button></div><div class="row"><button class="main">احكي</button></div><div class="out" aria-live="polite"></div>`;
+  const [h1, h2, hb] = h.querySelectorAll('button');
+  h1.onclick = () => speak(line, 1); h2.onclick = () => speak(line, 0.6);
   hb.onclick = () => listen(i, hb, h.querySelector('.out'));
   $('hear').append(h);
 });
@@ -177,7 +179,7 @@ $('rec').onclick = async () => {
 function report() {
   const home = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
   $('report').value = [
-    'Dobry check v1', navigator.userAgent, 'home screen: ' + (home ? 'yes' : 'no'),
+    'Dobry check v2', navigator.userAgent, 'home screen: ' + (home ? 'yes' : 'no'),
     'ru voices: ' + (voices.filter(v => langOf(v).startsWith('ru')).map(v => v.name).join(', ') || 'none'),
     'speech to text: ' + (SR ? 'yes' : 'no'),
     ...LINES.map((l, i) => `${i + 1}. ${l.t}\n   sound: ${res.say[i] || '-'}\n   mic: ${res.hear[i] || '-'}`),
