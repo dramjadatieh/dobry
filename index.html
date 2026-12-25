@@ -117,22 +117,54 @@ const ERR = {
 
 function listen(i, btn, out) {
   if (!SR) { out.textContent = 'هذا المتصفح ما بيدعم فهم الكلام.'; res.hear[i] = 'not supported'; return report(); }
-  if (active) { const same = active.i === i; active.stop(); if (same) return; }
-  if (synth) synth.cancel();
-  const line = LINES[i], r = new SR();
-  let done = false;
-  r.i = i; r.lang = line.l; r.interimResults = false; r.maxAlternatives = 3;
-  const end = (msg, log) => { if (done) return; done = true; out.textContent = msg; res.hear[i] = log; report(); };
-  r.onresult = e => {
-    const alts = [...e.results[0]].map(a => a.transcript).sort((x, y) => score(line.t, y) - score(line.t, x));
-    const s = score(line.t, alts[0]);
-    end((s >= 80 ? 'فهمك ✓ ' : s >= 50 ? 'قريب، جرّب كمان مرة. ' : 'ما فهمك. ') + 'سمع: ' + alts[0], s + '% heard: ' + alts[0]);
+  if (active) { const same = active.i === i; active.finish(); if (same) return; }
+  if (synth && synth.speaking) synth.cancel();
+  const line = LINES[i], r = new SR(), log = [];
+  let done = false, asked = false, best = '', quiet, grace;
+  r.i = i; r.lang = line.l; r.interimResults = true; r.maxAlternatives = 3;
+  const end = (msg, note) => {
+    if (done) return;
+    done = true; [limit, quiet, grace].forEach(clearTimeout);
+    if (active === r) active = null;
+    btn.textContent = 'احكي'; out.textContent = msg;
+    res.hear[i] = note + ' [' + log.join(' ') + ']'; report();
+    try { r.abort(); } catch (e) {}
   };
-  r.onerror = e => end(ERR[e.error] || 'صار خطأ: ' + e.error, 'error: ' + e.error);
-  r.onend = () => { clearTimeout(timer); end('خلص بدون نتيجة. جرّب كمان مرة.', 'ended, no result'); btn.textContent = 'احكي'; if (active === r) active = null; };
-  const timer = setTimeout(() => r.stop(), 10000);
+  const show = () => {
+    const s = score(line.t, best);
+    end((s >= 80 ? 'فهمك ✓ ' : s >= 50 ? 'قريب، جرّب كمان مرة. ' : 'ما فهمك. ') + 'سمع: ' + best, s + '% heard: ' + best);
+  };
+  const nothing = () => end('ما وصلني كلام. جرّب كمان مرة.', 'no result');
+  // iPhone may never say "finished": use what was heard so far, and never wait for it
+  r.finish = () => {
+    if (done || asked) return;
+    asked = true; log.push('stop');
+    if (best) return show();
+    out.textContent = 'لحظة...';
+    grace = setTimeout(() => best ? show() : nothing(), 2500);
+    try { r.stop(); } catch (e) {}
+  };
+  r.onresult = e => {
+    if (done) return;
+    const all = [...e.results], final = all.every(x => x.isFinal);
+    const options = all.length === 1 ? [...all[0]].map(x => x.transcript) : [all.map(x => x[0].transcript).join(' ')];
+    const text = options.sort((x, y) => score(line.t, y) - score(line.t, x))[0].trim();
+    if (text) best = text;
+    log.push(final ? 'final' : 'part');
+    if (best && (final || asked)) return show();
+    out.textContent = 'عم بسمعك... ' + best;
+    clearTimeout(quiet); if (best) quiet = setTimeout(r.finish, 1800);
+  };
+  r.onspeechend = () => log.push('speechend');
+  r.onerror = e => {
+    log.push('error:' + e.error);
+    if (best) show(); else if (e.error === 'aborted') nothing();
+    else end(ERR[e.error] || 'صار خطأ: ' + e.error, 'error: ' + e.error);
+  };
+  r.onend = () => { log.push('end'); if (best) show(); else nothing(); };
+  const limit = setTimeout(r.finish, 10000);
   active = r; btn.textContent = 'وقّف'; out.textContent = 'عم بسمعك...';
-  try { r.start(); } catch (e) { r.onend(); }
+  try { r.start(); } catch (e) { log.push('start:' + e.name); nothing(); }
 }
 
 LINES.forEach((line, i) => {
@@ -179,7 +211,7 @@ $('rec').onclick = async () => {
 function report() {
   const home = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
   $('report').value = [
-    'Dobry check v2', navigator.userAgent, 'home screen: ' + (home ? 'yes' : 'no'),
+    'Dobry check v3', navigator.userAgent, 'home screen: ' + (home ? 'yes' : 'no'),
     'ru voices: ' + (voices.filter(v => langOf(v).startsWith('ru')).map(v => v.name).join(', ') || 'none'),
     'speech to text: ' + (SR ? 'yes' : 'no'),
     ...LINES.map((l, i) => `${i + 1}. ${l.t}\n   sound: ${res.say[i] || '-'}\n   mic: ${res.hear[i] || '-'}`),
