@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>دوبري دِن: فحص الصوت</title>
+<style>
+:root { --navy:#0F2D4A; --gold:#D4AF37; --ivory:#F8F5EA; --beige:#E6E2D6; --muted:#3F566D; --line:#CFCDC6; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--beige); color:var(--navy); font:17px/1.6 Tajawal, system-ui, sans-serif; }
+header { background:var(--navy); color:var(--ivory); border-bottom:2px solid var(--gold); padding:16px; text-align:center; }
+h1 { font-size:22px; margin:0; } h2 { font-size:19px; margin:0 0 4px; }
+main { max-width:560px; margin:auto; padding:14px; }
+section { background:var(--ivory); border:1px solid var(--line); border-radius:16px; padding:16px; margin-bottom:14px; }
+p { margin:4px 0 10px; } .m { color:var(--muted); font-size:15px; }
+.item { border-top:1px solid var(--line); padding:12px 0; }
+.f { font-size:22px; font-weight:700; text-align:center; } .c { text-align:center; }
+.row { display:flex; gap:8px; margin-top:8px; }
+button { flex:1; min-height:48px; padding:8px; border:1px solid var(--navy); border-radius:12px; background:transparent; color:var(--navy); font:inherit; font-weight:700; }
+button.main { background:var(--navy); color:var(--ivory); }
+button[aria-pressed=true] { background:var(--gold); }
+button:focus-visible { outline:3px solid var(--gold); outline-offset:2px; }
+.out { min-height:28px; margin-top:8px; text-align:center; font-weight:700; }
+textarea { width:100%; height:230px; font:14px/1.5 monospace; border:1px solid var(--line); border-radius:12px; padding:10px; background:#fff; color:var(--navy); }
+audio { width:100%; margin-top:10px; }
+</style>
+</head>
+<body>
+<header><h1>دوبري دِن: فحص الصوت</h1><div dir="ltr">Добрый день</div></header>
+<main>
+<section>
+  <h2>قبل ما تبدأ</h2>
+  <p>علّي الصوت، واقعد بمكان هادي بدون مرضى. المتصفح ممكن يبعت صوتك لـGoogle أو Apple ليحوّله لنص. الصفحة نفسها ما بتحفظ إشي.</p>
+</section>
+<section>
+  <h2>1. الصوت</h2>
+  <p class="m" id="voices">بدوّر على الأصوات...</p>
+  <div id="say"></div>
+</section>
+<section>
+  <h2>2. هل التلفون بيفهمك؟</h2>
+  <p class="m">اسمع الجملة من فوق أول، وبعدها اكبس "احكي" وقولها.</p>
+  <div id="hear"></div>
+</section>
+<section>
+  <h2>3. سجّل واسمع حالك</h2>
+  <p class="m">سجّل أي جملة، وشوف إذا صوتك واضح لما ترجع تسمعه.</p>
+  <button class="main" id="rec" style="width:100%">سجّل</button>
+  <div class="out" id="recOut" aria-live="polite"></div>
+  <audio id="play" controls hidden></audio>
+</section>
+<section>
+  <h2>4. النتيجة</h2>
+  <p class="m">انسخها وابعتها لـClaude، وقله من أي تلفون.</p>
+  <textarea id="report" readonly dir="ltr" aria-label="نتيجة الفحص"></textarea>
+  <div class="row"><button class="main" id="copy">انسخ النتيجة</button></div>
+  <div class="out" id="copyOut" aria-live="polite"></div>
+</section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const LINES = [
+  { l: 'ru-RU', t: 'Где болит?', ar: 'وين الوجع؟', p: 'غْديه باليت؟' },
+  { l: 'ru-RU', t: 'Откройте рот, пожалуйста', ar: 'افتح تمك لو سمحت', p: 'أتكرويتيه روت، باجالُستا' },
+  { l: 'ru-RU', t: 'Болит на холодное?', ar: 'بيوجعك على البارد؟', p: 'باليت نا خالودنَيه؟' },
+  { l: 'en-US', t: "You'll feel a small pinch", ar: 'رح تحس بقرصة صغيرة', p: '' },
+];
+const RATE = ['واضح', 'مش واضح', 'ما طلع صوت'], RATE_EN = ['clear', 'unclear', 'no sound'];
+const synth = window.speechSynthesis;
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const res = { say: {}, hear: {}, rec: 'not tried' };
+let voices = [], active = null;
+
+const langOf = v => v.lang.replace('_', '-').toLowerCase();
+const pick = l => voices.find(v => langOf(v) === l.toLowerCase()) || voices.find(v => langOf(v).startsWith(l.slice(0, 2)));
+
+function loadVoices() {
+  voices = synth ? synth.getVoices() : [];
+  const ru = voices.filter(v => langOf(v).startsWith('ru'));
+  $('voices').textContent = !synth ? 'هذا المتصفح ما بيدعم النطق.'
+    : ru.length ? 'لقيت صوت روسي: ' + ru.map(v => v.name).join('، ')
+    : 'ما ظهر صوت روسي بالقائمة. جرّب الأزرار، ممكن يشتغل برضه.';
+  report();
+}
+
+function speak(line, rate) {
+  if (!synth) return;
+  if (active) active.abort();
+  synth.cancel();
+  const u = new SpeechSynthesisUtterance(line.t), v = pick(line.l);
+  u.lang = line.l; u.rate = rate; if (v) u.voice = v;
+  window.lastUtterance = u; // keeps iPhone from dropping it before it finishes
+  synth.speak(u);
+}
+
+const clean = s => s.toLowerCase().replace(/ё/g, 'е').replace(/[’']/g, '').replace(/[^\p{L}\p{N} ]/gu, ' ').replace(/\s+/g, ' ').trim();
+function score(a, b) { // 100 = same letters
+  a = clean(a); b = clean(b);
+  let d = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const n = [i];
+    for (let j = 1; j <= b.length; j++) n[j] = Math.min(d[j] + 1, n[j - 1] + 1, d[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    d = n;
+  }
+  return Math.round(100 * (1 - d[b.length] / Math.max(a.length, b.length, 1)));
+}
+
+const ERR = {
+  'not-allowed': 'الميكروفون مش مسموح. اسمح له من إعدادات المتصفح.',
+  'service-not-allowed': 'خدمة تحويل الكلام لنص مش مسموحة على هذا الجهاز.',
+  'no-speech': 'ما سمعت إشي. قرّب التلفون وجرّب كمان مرة.',
+  'network': 'بده إنترنت.',
+  'language-not-supported': 'هاللغة مش مدعومة هون.',
+  'audio-capture': 'ما لقيت ميكروفون.',
+};
+
+function listen(i, btn, out) {
+  if (!SR) { out.textContent = 'هذا المتصفح ما بيدعم فهم الكلام.'; res.hear[i] = 'not supported'; return report(); }
+  if (active) { const same = active.i === i; active.stop(); if (same) return; }
+  if (synth) synth.cancel();
+  const line = LINES[i], r = new SR();
+  let done = false;
+  r.i = i; r.lang = line.l; r.interimResults = false; r.maxAlternatives = 3;
+  const end = (msg, log) => { if (done) return; done = true; out.textContent = msg; res.hear[i] = log; report(); };
+  r.onresult = e => {
+    const alts = [...e.results[0]].map(a => a.transcript).sort((x, y) => score(line.t, y) - score(line.t, x));
+    const s = score(line.t, alts[0]);
+    end((s >= 80 ? 'فهمك ✓ ' : s >= 50 ? 'قريب، جرّب كمان مرة. ' : 'ما فهمك. ') + 'سمع: ' + alts[0], s + '% heard: ' + alts[0]);
+  };
+  r.onerror = e => end(ERR[e.error] || 'صار خطأ: ' + e.error, 'error: ' + e.error);
+  r.onend = () => { clearTimeout(timer); end('خلص بدون نتيجة. جرّب كمان مرة.', 'ended, no result'); btn.textContent = 'احكي'; if (active === r) active = null; };
+  const timer = setTimeout(() => r.stop(), 10000);
+  active = r; btn.textContent = 'وقّف'; out.textContent = 'عم بسمعك...';
+  try { r.start(); } catch (e) { r.onend(); }
+}
+
+LINES.forEach((line, i) => {
+  const lang = line.l.slice(0, 2), text = `<div class="f" dir="ltr" lang="${lang}">${line.t}</div>`;
+  const a = document.createElement('div'); a.className = 'item';
+  a.innerHTML = `${text}<div class="c">${line.p}</div><div class="c m">${line.ar}</div>
+    <div class="row"><button class="main">اسمع</button><button>ببطء</button></div>
+    <div class="row">${RATE.map(x => `<button aria-pressed="false">${x}</button>`).join('')}</div>`;
+  const b = [...a.querySelectorAll('button')];
+  b[0].onclick = () => speak(line, 1); b[1].onclick = () => speak(line, 0.6);
+  b.slice(2).forEach((x, n) => x.onclick = () => {
+    b.slice(2).forEach(y => y.setAttribute('aria-pressed', y === x)); res.say[i] = RATE_EN[n]; report();
+  });
+  $('say').append(a);
+
+  const h = document.createElement('div'); h.className = 'item';
+  h.innerHTML = `${text}<div class="row"><button class="main">احكي</button></div><div class="out" aria-live="polite"></div>`;
+  const hb = h.querySelector('button');
+  hb.onclick = () => listen(i, hb, h.querySelector('.out'));
+  $('hear').append(h);
+});
+
+let mr = null;
+$('rec').onclick = async () => {
+  if (mr) return mr.stop();
+  const out = $('recOut');
+  if (active) active.abort();
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true }), parts = [];
+    mr = new MediaRecorder(stream);
+    mr.ondataavailable = e => parts.push(e.data);
+    mr.onstop = () => {
+      stream.getTracks().forEach(t => t.stop());
+      $('play').src = URL.createObjectURL(new Blob(parts, { type: mr.mimeType })); $('play').hidden = false;
+      res.rec = 'ok ' + mr.mimeType; mr = null; $('rec').textContent = 'سجّل كمان مرة'; out.textContent = 'خلص. اسمع تسجيلك:'; report();
+    };
+    mr.start(); $('rec').textContent = 'وقّف التسجيل'; out.textContent = 'عم بسجّل...';
+    const mine = mr; setTimeout(() => { if (mr === mine) mr.stop(); }, 15000);
+  } catch (e) { mr = null; res.rec = 'error: ' + e.name; out.textContent = 'ما زبط التسجيل: ' + e.name; report(); }
+};
+
+function report() {
+  const home = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+  $('report').value = [
+    'Dobry check v1', navigator.userAgent, 'home screen: ' + (home ? 'yes' : 'no'),
+    'ru voices: ' + (voices.filter(v => langOf(v).startsWith('ru')).map(v => v.name).join(', ') || 'none'),
+    'speech to text: ' + (SR ? 'yes' : 'no'),
+    ...LINES.map((l, i) => `${i + 1}. ${l.t}\n   sound: ${res.say[i] || '-'}\n   mic: ${res.hear[i] || '-'}`),
+    'recording: ' + res.rec,
+  ].join('\n');
+}
+$('copy').onclick = async () => {
+  try { await navigator.clipboard.writeText($('report').value); $('copyOut').textContent = 'انتسخت ✓'; }
+  catch (e) { $('report').focus(); $('report').select(); $('copyOut').textContent = 'انسخ النص المحدد بإيدك.'; }
+};
+if (synth) synth.onvoiceschanged = loadVoices;
+loadVoices();
+</script>
+</body>
+</html>
