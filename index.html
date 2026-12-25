@@ -70,7 +70,21 @@ const RATE = ['واضح', 'مش واضح', 'ما طلع صوت'], RATE_EN = ['cl
 const synth = window.speechSynthesis;
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const res = { say: {}, hear: {}, rec: 'not tried' };
-let voices = [], active = null;
+let voices = [], active = null, soundEnd = 0, released = Promise.resolve();
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const sleep = ms => new Promise(f => setTimeout(f, ms));
+
+// iPhone: after playing sound the mic can look open but hear nothing. Let the last session close,
+// let the sound settle, then wake the mic up before listening (see WebKit bug 321436).
+async function wakeMic() {
+  if (synth) synth.cancel();
+  await Promise.race([released, sleep(1200)]);
+  await sleep(Math.max(0, soundEnd + 1200 - Date.now()));
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  await sleep(300);
+  stream.getTracks().forEach(t => t.stop());
+  await sleep(300);
+}
 
 const langOf = v => v.lang.replace('_', '-').toLowerCase();
 const pick = l => voices.find(v => langOf(v) === l.toLowerCase()) || voices.find(v => langOf(v).startsWith(l.slice(0, 2)));
@@ -86,10 +100,12 @@ function loadVoices() {
 
 function speak(line, rate) {
   if (!synth) return;
-  if (active) active.abort();
-  synth.cancel();
+  if (active) active.finish();
+  synth.cancel(); soundEnd = Date.now();
+
   const u = new SpeechSynthesisUtterance(line.t), v = pick(line.l);
   u.lang = line.l; u.rate = rate; if (v) u.voice = v;
+  u.onend = u.onerror = () => { soundEnd = Date.now(); };
   window.lastUtterance = u; // keeps iPhone from dropping it before it finishes
   synth.speak(u);
 }
@@ -106,6 +122,7 @@ function score(a, b) { // 100 = same letters
   return Math.round(100 * (1 - d[b.length] / Math.max(a.length, b.length, 1)));
 }
 
+const tries = {};
 const ERR = {
   'not-allowed': 'الميكروفون مش مسموح. اسمح له من إعدادات المتصفح.',
   'service-not-allowed': 'خدمة تحويل الكلام لنص مش مسموحة على هذا الجهاز.',
@@ -115,20 +132,29 @@ const ERR = {
   'audio-capture': 'ما لقيت ميكروفون.',
 };
 
-function listen(i, btn, out) {
+async function listen(i, btn, out) {
   if (!SR) { out.textContent = 'هذا المتصفح ما بيدعم فهم الكلام.'; res.hear[i] = 'not supported'; return report(); }
   if (active) { const same = active.i === i; active.finish(); if (same) return; }
-  if (synth && synth.speaking) synth.cancel();
+  if (IOS) {
+    if (btn.disabled) return;
+    btn.disabled = true; out.textContent = 'استنى شوي، بجهّز الميكروفون...';
+    try { await wakeMic(); }
+    catch (e) { out.textContent = ERR['not-allowed']; res.hear[i] = 'mic: ' + e.name; report(); return; }
+    finally { btn.disabled = false; }
+    if (active) { out.textContent = 'اكبس احكي كمان مرة.'; return; }
+  } else if (synth && synth.speaking) synth.cancel();
   const line = LINES[i], r = new SR(), log = [];
-  let done = false, asked = false, best = '', quiet, grace;
+  let done = false, asked = false, best = '', quiet, grace, free;
+  released = new Promise(f => { free = f; });
   r.i = i; r.lang = line.l; r.interimResults = true; r.maxAlternatives = 3;
   const end = (msg, note) => {
     if (done) return;
     done = true; [limit, quiet, grace].forEach(clearTimeout);
     if (active === r) active = null;
     btn.textContent = 'احكي'; out.textContent = msg;
-    res.hear[i] = note + ' [' + log.join(' ') + ']'; report();
-    try { r.abort(); } catch (e) {}
+    tries[i] = [...(tries[i] || []), note + ' [' + log.join(' ') + ']'];
+    res.hear[i] = tries[i].join('\n        '); report();
+    if (!log.includes('end')) try { IOS ? r.stop() : r.abort(); } catch (e) {}
   };
   const show = () => {
     const s = score(line.t, best);
@@ -161,9 +187,9 @@ function listen(i, btn, out) {
     if (best) show(); else if (e.error === 'aborted') nothing();
     else end(ERR[e.error] || 'صار خطأ: ' + e.error, 'error: ' + e.error);
   };
-  r.onend = () => { log.push('end'); if (best) show(); else nothing(); };
+  r.onend = () => { free(); log.push('end'); if (best) show(); else nothing(); };
   const limit = setTimeout(r.finish, 10000);
-  active = r; btn.textContent = 'وقّف'; out.textContent = 'عم بسمعك...';
+  active = r; btn.textContent = 'وقّف'; out.textContent = 'احكي هلأ! عم بسمعك...';
   try { r.start(); } catch (e) { log.push('start:' + e.name); nothing(); }
 }
 
@@ -193,7 +219,7 @@ let mr = null;
 $('rec').onclick = async () => {
   if (mr) return mr.stop();
   const out = $('recOut');
-  if (active) active.abort();
+  if (active) active.finish();
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true }), parts = [];
     mr = new MediaRecorder(stream);
@@ -211,7 +237,7 @@ $('rec').onclick = async () => {
 function report() {
   const home = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
   $('report').value = [
-    'Dobry check v3', navigator.userAgent, 'home screen: ' + (home ? 'yes' : 'no'),
+    'Dobry check v4', navigator.userAgent, 'home screen: ' + (home ? 'yes' : 'no'),
     'ru voices: ' + (voices.filter(v => langOf(v).startsWith('ru')).map(v => v.name).join(', ') || 'none'),
     'speech to text: ' + (SR ? 'yes' : 'no'),
     ...LINES.map((l, i) => `${i + 1}. ${l.t}\n   sound: ${res.say[i] || '-'}\n   mic: ${res.hear[i] || '-'}`),
