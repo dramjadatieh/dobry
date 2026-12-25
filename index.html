@@ -2,254 +2,108 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
-<title>دوبري دِن: فحص الصوت</title>
+<meta name="theme-color" content="#0F2D4A">
+<title>دوبري دِن</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap">
 <style>
-:root { --navy:#0F2D4A; --gold:#D4AF37; --ivory:#F8F5EA; --beige:#E6E2D6; --muted:#3F566D; --line:#CFCDC6; }
 * { box-sizing:border-box; }
-body { margin:0; background:var(--beige); color:var(--navy); font:17px/1.6 Tajawal, system-ui, sans-serif; }
-header { background:var(--navy); color:var(--ivory); border-bottom:2px solid var(--gold); padding:16px; text-align:center; }
-h1 { font-size:22px; margin:0; } h2 { font-size:19px; margin:0 0 4px; }
-main { max-width:560px; margin:auto; padding:14px; }
-section { background:var(--ivory); border:1px solid var(--line); border-radius:16px; padding:16px; margin-bottom:14px; }
-p { margin:4px 0 10px; } .m { color:var(--muted); font-size:15px; }
-.item { border-top:1px solid var(--line); padding:12px 0; }
-.f { font-size:22px; font-weight:700; text-align:center; } .c { text-align:center; }
-.row { display:flex; gap:8px; margin-top:8px; }
-button { flex:1; min-height:48px; padding:8px; border:1px solid var(--navy); border-radius:12px; background:transparent; color:var(--navy); font:inherit; font-weight:700; }
-button.main { background:var(--navy); color:var(--ivory); }
-button[aria-pressed=true] { background:var(--gold); }
-button:focus-visible { outline:3px solid var(--gold); outline-offset:2px; }
-.out { min-height:28px; margin-top:8px; text-align:center; font-weight:700; }
-textarea { width:100%; height:230px; font:14px/1.5 monospace; border:1px solid var(--line); border-radius:12px; padding:10px; background:#fff; color:var(--navy); }
-audio { width:100%; margin-top:10px; }
+html,body { height:100%; } body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.55 Tajawal, system-ui, sans-serif; -webkit-tap-highlight-color:transparent; }
+#app { height:100dvh; }
+button, input { font:inherit; color:inherit; }
+button { cursor:pointer; border:0; background:none; }
+button:focus-visible, input:focus-visible { outline:3px solid #D4AF37; outline-offset:2px; }
+
+[data-bg=beige]{--bg:#E6E2D6;--card:#F8F5EA;--ink:#0F2D4A;--mut:#3F566D;--line:#CFCDC6;--act:#0F2D4A;--on:#F8F5EA;--bad:#B3261E;--soft:#EBE6D3}
+[data-bg=ivory]{--bg:#F8F5EA;--card:#FFFFFF;--ink:#0F2D4A;--mut:#435A70;--line:#E0DBC9;--act:#0F2D4A;--on:#F8F5EA;--bad:#B3261E;--soft:#F3EDD8}
+[data-bg=sand]{--bg:#EBDDAF;--card:#FBF6E4;--ink:#0F2D4A;--mut:#3F5265;--line:#D8C88F;--act:#0F2D4A;--on:#F8F5EA;--bad:#A32018;--soft:#F1E7C6}
+[data-bg=sky]{--bg:#D9E2EB;--card:#F7F9FB;--ink:#0F2D4A;--mut:#40586F;--line:#C1CEDA;--act:#0F2D4A;--on:#F8F5EA;--bad:#B3261E;--soft:#E6EDF3}
+[data-bg=navy]{--bg:#0F2D4A;--card:#1F3B55;--ink:#F8F5EA;--mut:#C5CCD0;--line:#3A5772;--act:#D4AF37;--on:#0F2D4A;--bad:#F2A39D;--soft:#2A4762}
+[data-bg=night]{--bg:#06131F;--card:#0F2436;--ink:#F8F5EA;--mut:#B9C2C8;--line:#2A4157;--act:#D4AF37;--on:#0F2D4A;--bad:#F2A39D;--soft:#19324A}
+
+.app { height:100%; display:grid; grid-template-rows:auto minmax(0,1fr) auto; }
+.bar { background:#0F2D4A; color:#F8F5EA; border-bottom:2px solid #D4AF37; padding:14px 18px; display:flex; align-items:center; gap:12px; }
+.bar b { font-size:21px; line-height:1.2; display:block; } .bar small { color:#D4AF37; font-size:14px; }
+.streak { margin-inline-start:auto; border:1px solid #D4AF37; border-radius:99px; padding:3px 12px; font-size:15px; }
+.view { overflow-y:auto; padding:16px; scrollbar-width:thin; }
+.nav { background:#0F2D4A; color:#F8F5EA; display:flex; }
+.nav button { flex:1; padding:9px 2px 12px; font-size:13px; display:grid; justify-items:center; gap:2px; color:#C5CCD0; }
+.nav button[aria-current=page] { color:#D4AF37; font-weight:700; }
+svg { width:24px; height:24px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; flex:none; }
+
+.card { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:16px; margin-bottom:14px; }
+h2 { font-size:19px; margin:0 0 6px; } p { margin:0 0 8px; } .mut { color:var(--mut); font-size:15px; } .c { text-align:center; }
+.btn { background:var(--act); color:var(--on); border-radius:14px; min-height:52px; padding:10px 16px; font-weight:700; width:100%; display:flex; align-items:center; justify-content:center; gap:9px; }
+.btn.line { background:transparent; color:var(--ink); border:1.5px solid var(--ink); }
+.row { display:flex; gap:10px; } .row > * { flex:1; }
+.seg { display:flex; background:var(--soft); border-radius:12px; padding:4px; margin-bottom:14px; }
+.seg button { flex:1; min-height:42px; border-radius:9px; }
+.seg button[aria-pressed=true] { background:var(--act); color:var(--on); font-weight:700; }
+.steps { display:flex; gap:6px; margin-bottom:14px; } .steps button { flex:1; border-top:5px solid var(--line); padding:6px 0; font-size:14px; min-height:44px; color:var(--mut); }
+.steps .past { border-color:#D4AF37; } .steps [aria-current] { border-color:var(--act); color:var(--ink); font-weight:700; }
+.bub { display:block; width:88%; text-align:start; background:var(--card); border:1px solid var(--line); border-radius:18px; padding:12px 16px; margin-bottom:12px; }
+.bub.me { margin-inline-start:auto; background:var(--soft); border-color:var(--mut); } .bub b.ltr { display:block; font-size:22px; }
+.hid { font-size:26px; letter-spacing:8px; color:var(--mut); }
+.tag { display:inline-block; font-size:13px; border:1px dashed var(--mut); color:var(--mut); border-radius:99px; padding:1px 10px; }
+.week { display:grid; grid-template-columns:repeat(7,1fr); gap:5px; text-align:center; font-size:13px; margin-top:10px; }
+.week span { border:1.5px solid var(--line); border-radius:10px; padding:7px 0; display:grid; }
+.week .done { background:var(--act); color:var(--on); border-color:var(--act); } .week .now { border-color:var(--ink); font-weight:700; }
+.prog { height:8px; background:var(--soft); border-radius:9px; overflow:hidden; margin:4px 0 14px; } .prog i { display:block; height:100%; background:#D4AF37; }
+.words { display:flex; flex-wrap:wrap; justify-content:center; gap:10px; margin:8px 0; }
+.word { background:var(--soft); border:1.5px solid transparent; border-radius:14px; padding:8px 14px; display:grid; justify-items:center; min-width:84px; }
+.word[aria-pressed=true] { border-color:var(--ink); }
+.word > b { font-size:27px; line-height:1.25; } .word.bad { border-color:var(--bad); } .word.bad small { color:var(--bad); font-weight:700; } .word small { font-size:14px; max-width:150px; }
+.note { background:var(--soft); border-radius:12px; padding:10px 14px; }
+.say { display:flex; align-items:center; gap:12px; width:100%; text-align:start; padding:11px 0; border-top:1px solid var(--line); }
+.say > span { flex:1; } .say b.ltr { display:block; font-size:19px; line-height:1.35; }
+.ltr { direction:ltr; unicode-bidi:isolate; }
+.mic { width:116px; height:116px; border-radius:50%; background:var(--act); color:var(--on); display:grid; place-items:center; margin:16px auto 8px; } .mic svg { width:50px; height:50px; }
+.mic.on { outline:7px solid #D4AF37; }
+.keys { display:grid; gap:6px; direction:ltr; } .keys div { display:flex; justify-content:center; gap:4px; }
+.keys button { background:var(--card); border:1px solid var(--line); border-radius:8px; height:46px; flex:0 1 62px; min-width:0; font-size:19px; padding:0; }
+.field { width:100%; min-height:58px; border:1.5px solid var(--mut); border-radius:14px; background:var(--card); font-size:24px; text-align:center; direction:ltr; }
+.chips { display:flex; flex-wrap:wrap; gap:7px; margin-bottom:14px; } .chips button { border:1.5px solid var(--ink); border-radius:99px; padding:7px 14px; min-height:42px; }
+.chips button[aria-pressed=true] { background:var(--act); color:var(--on); font-weight:700; }
+.bgs { display:grid; grid-template-columns:1fr 1fr; gap:9px; margin-top:8px; } .bgs button { display:flex; align-items:center; gap:10px; border:1.5px solid var(--line); border-radius:12px; padding:9px 11px; }
+.bgs button[aria-pressed=true] { border-color:var(--ink); font-weight:700; } .bgs i { width:28px; height:28px; border-radius:50%; border:1px solid #8788; flex:none; }
+.set { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px 0; border-top:1px solid var(--line); width:100%; text-align:start; }
+.sw { width:50px; height:28px; border-radius:99px; background:var(--mut); padding:3px; flex:none; } .sw::after { content:""; display:block; width:22px; height:22px; border-radius:50%; background:var(--card); }
+[aria-checked=true] .sw { background:var(--act); } [aria-checked=true] .sw::after { margin-inline-start:22px; background:var(--on); }
+.over { position:fixed; inset:0; background:#06131FCC; display:grid; place-items:center; padding:20px; z-index:3; }
+.over > div { background:#F8F5EA; color:#0F2D4A; border-radius:20px; padding:22px; width:100%; max-width:560px; --act:#0F2D4A; --on:#F8F5EA; --ink:#0F2D4A; --mut:#435A70; }
+.big { font-size:38px; font-weight:700; line-height:1.3; text-align:center; margin:14px 0; }
+.toast { position:fixed; bottom:92px; inset-inline:24px; background:#0A1622; color:#F8F5EA; padding:12px; border-radius:12px; text-align:center; z-index:4; }
+
+@media (min-width:900px) {
+  .app { grid-template-columns:224px minmax(0,1fr); grid-template-rows:auto minmax(0,1fr); }
+  .bar { grid-column:1 / -1; }
+  .nav { grid-row:2; grid-column:1; flex-direction:column; gap:4px; padding:16px 10px; }
+  .nav button { flex:none; display:flex; font-size:17px; gap:12px; padding:12px 14px; border-radius:12px; }
+  .nav button[aria-current=page] { background:#1F3B55; }
+  .view { grid-row:2; grid-column:2; padding:26px 30px; }
+  .cols { display:grid; grid-template-columns:minmax(0,1.45fr) minmax(0,1fr); gap:20px; align-items:start; }
+  .word > b { font-size:36px; } .word { padding:12px 20px; }
+  .sheet { display:grid; grid-template-columns:1fr 1fr; gap:0 18px; }
+  .keys button { height:50px; }
+  .toast { inset-inline:auto; right:50%; transform:translateX(50%); bottom:30px; padding-inline:26px; }
+}
+button:disabled { opacity:.5; cursor:default; }
+.bar { padding-top:max(14px, env(safe-area-inset-top)); } .nav { padding-bottom:env(safe-area-inset-bottom); }
+.steps span { flex:1; border-top:5px solid var(--line); padding:6px 0; font-size:14px; text-align:center; color:var(--mut); }
+.opts { display:grid; gap:10px; margin-top:12px; } .opts button { border:1.5px solid var(--ink); border-radius:14px; min-height:54px; padding:8px 14px; font-weight:700; }
+.opts .right { background:var(--act); color:var(--on); } .opts .wrong { border-color:var(--bad); color:var(--bad); }
+.link { text-decoration:underline; min-height:44px; padding:6px 12px; color:var(--mut); }
+.let { display:flex; flex-wrap:wrap; gap:7px; margin-top:6px; } .let span { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:3px 11px; } .let b { font-size:20px; }
+textarea { width:100%; min-height:84px; border:1.5px solid var(--mut); border-radius:12px; background:var(--card); color:inherit; font:14px monospace; direction:ltr; padding:8px; }
+.keys button:active { background:var(--act); color:var(--on); }
+@media (min-width:900px) { .over > div { max-width:600px; } }
 </style>
 </head>
-<body>
-<header><h1>دوبري دِن: فحص الصوت</h1><div dir="ltr">Добрый день</div></header>
-<main>
-<section>
-  <h2>قبل ما تبدأ</h2>
-  <p>علّي الصوت، واقعد بمكان هادي بدون مرضى. المتصفح ممكن يبعت صوتك لـGoogle أو Apple ليحوّله لنص. الصفحة نفسها ما بتحفظ إشي.</p>
-</section>
-<section>
-  <h2>1. الصوت</h2>
-  <p class="m" id="voices">بدوّر على الأصوات...</p>
-  <div id="say"></div>
-</section>
-<section>
-  <h2>2. هل التلفون بيفهمك؟</h2>
-  <p class="m">مش لازم تعرف تقرأ روسي. اكبس "اسمع"، وقلّد الصوت زي الببغاء، وبعدها اكبس "احكي" وقولها. اللفظ بالعربي مكتوب ليساعدك.</p>
-  <div id="hear"></div>
-</section>
-<section>
-  <h2>3. سجّل واسمع حالك</h2>
-  <p class="m">سجّل أي جملة، وشوف إذا صوتك واضح لما ترجع تسمعه.</p>
-  <button class="main" id="rec" style="width:100%">سجّل</button>
-  <div class="out" id="recOut" aria-live="polite"></div>
-  <audio id="play" controls hidden></audio>
-</section>
-<section>
-  <h2>4. النتيجة</h2>
-  <p class="m">انسخها وابعتها لـClaude، وقله من أي تلفون.</p>
-  <textarea id="report" readonly dir="ltr" aria-label="نتيجة الفحص"></textarea>
-  <div class="row"><button class="main" id="copy">انسخ النتيجة</button></div>
-  <div class="out" id="copyOut" aria-live="polite"></div>
-</section>
-</main>
-<script>
-const $ = id => document.getElementById(id);
-const LINES = [
-  { l: 'ru-RU', t: 'Где болит?', ar: 'وين الوجع؟', p: 'غْديه باليت؟' },
-  { l: 'ru-RU', t: 'Откройте рот, пожалуйста', ar: 'افتح تمك لو سمحت', p: 'أتكرويتيه روت، باجالُستا' },
-  { l: 'ru-RU', t: 'Болит на холодное?', ar: 'بيوجعك على البارد؟', p: 'باليت نا خالودنَيه؟' },
-  { l: 'en-US', t: "You'll feel a small pinch", ar: 'رح تحس بقرصة صغيرة', p: '' },
-];
-const RATE = ['واضح', 'مش واضح', 'ما طلع صوت'], RATE_EN = ['clear', 'unclear', 'no sound'];
-const synth = window.speechSynthesis;
-const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-const res = { say: {}, hear: {}, rec: 'not tried' };
-let voices = [], active = null, soundEnd = 0, released = Promise.resolve();
-const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
-const sleep = ms => new Promise(f => setTimeout(f, ms));
-
-// iPhone: after playing sound the mic can look open but hear nothing. Let the last session close,
-// let the sound settle, then wake the mic up before listening (see WebKit bug 321436).
-async function wakeMic() {
-  if (synth) synth.cancel();
-  await Promise.race([released, sleep(1200)]);
-  await sleep(Math.max(0, soundEnd + 1200 - Date.now()));
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-  await sleep(300);
-  stream.getTracks().forEach(t => t.stop());
-  await sleep(300);
-}
-
-const langOf = v => v.lang.replace('_', '-').toLowerCase();
-const pick = l => voices.find(v => langOf(v) === l.toLowerCase()) || voices.find(v => langOf(v).startsWith(l.slice(0, 2)));
-
-function loadVoices() {
-  voices = synth ? synth.getVoices() : [];
-  const ru = voices.filter(v => langOf(v).startsWith('ru'));
-  $('voices').textContent = !synth ? 'هذا المتصفح ما بيدعم النطق.'
-    : ru.length ? 'لقيت صوت روسي: ' + ru.map(v => v.name).join('، ')
-    : 'ما ظهر صوت روسي بالقائمة. جرّب الأزرار، ممكن يشتغل برضه.';
-  report();
-}
-
-function speak(line, rate) {
-  if (!synth) return;
-  if (active) active.finish();
-  synth.cancel(); soundEnd = Date.now();
-
-  const u = new SpeechSynthesisUtterance(line.t), v = pick(line.l);
-  u.lang = line.l; u.rate = rate; if (v) u.voice = v;
-  u.onend = u.onerror = () => { soundEnd = Date.now(); };
-  window.lastUtterance = u; // keeps iPhone from dropping it before it finishes
-  synth.speak(u);
-}
-
-const clean = s => s.toLowerCase().replace(/ё/g, 'е').replace(/[’']/g, '').replace(/[^\p{L}\p{N} ]/gu, ' ').replace(/\s+/g, ' ').trim();
-function score(a, b) { // 100 = same letters
-  a = clean(a); b = clean(b);
-  let d = Array.from({ length: b.length + 1 }, (_, i) => i);
-  for (let i = 1; i <= a.length; i++) {
-    const n = [i];
-    for (let j = 1; j <= b.length; j++) n[j] = Math.min(d[j] + 1, n[j - 1] + 1, d[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-    d = n;
-  }
-  return Math.round(100 * (1 - d[b.length] / Math.max(a.length, b.length, 1)));
-}
-
-const tries = {};
-const ERR = {
-  'not-allowed': 'الميكروفون مش مسموح. اسمح له من إعدادات المتصفح.',
-  'service-not-allowed': 'خدمة تحويل الكلام لنص مش مسموحة على هذا الجهاز.',
-  'no-speech': 'ما سمعت إشي. قرّب التلفون وجرّب كمان مرة.',
-  'network': 'بده إنترنت.',
-  'language-not-supported': 'هاللغة مش مدعومة هون.',
-  'audio-capture': 'ما لقيت ميكروفون.',
-};
-
-async function listen(i, btn, out) {
-  if (!SR) { out.textContent = 'هذا المتصفح ما بيدعم فهم الكلام.'; res.hear[i] = 'not supported'; return report(); }
-  if (active) { const same = active.i === i; active.finish(); if (same) return; }
-  if (IOS) {
-    if (btn.disabled) return;
-    btn.disabled = true; out.textContent = 'استنى شوي، بجهّز الميكروفون...';
-    try { await wakeMic(); }
-    catch (e) { out.textContent = ERR['not-allowed']; res.hear[i] = 'mic: ' + e.name; report(); return; }
-    finally { btn.disabled = false; }
-    if (active) { out.textContent = 'اكبس احكي كمان مرة.'; return; }
-  } else if (synth && synth.speaking) synth.cancel();
-  const line = LINES[i], r = new SR(), log = [];
-  let done = false, asked = false, best = '', quiet, grace, free;
-  released = new Promise(f => { free = f; });
-  r.i = i; r.lang = line.l; r.interimResults = true; r.maxAlternatives = 3;
-  const end = (msg, note) => {
-    if (done) return;
-    done = true; [limit, quiet, grace].forEach(clearTimeout);
-    if (active === r) active = null;
-    btn.textContent = 'احكي'; out.textContent = msg;
-    tries[i] = [...(tries[i] || []), note + ' [' + log.join(' ') + ']'];
-    res.hear[i] = tries[i].join('\n        '); report();
-    if (!log.includes('end')) try { IOS ? r.stop() : r.abort(); } catch (e) {}
-  };
-  const show = () => {
-    const s = score(line.t, best);
-    end((s >= 80 ? 'فهمك ✓ ' : s >= 50 ? 'قريب، جرّب كمان مرة. ' : 'ما فهمك. ') + 'سمع: ' + best, s + '% heard: ' + best);
-  };
-  const nothing = () => end('ما وصلني كلام. جرّب كمان مرة.', 'no result');
-  // iPhone may never say "finished": use what was heard so far, and never wait for it
-  r.finish = () => {
-    if (done || asked) return;
-    asked = true; log.push('stop');
-    if (best) return show();
-    out.textContent = 'لحظة...';
-    grace = setTimeout(() => best ? show() : nothing(), 2500);
-    try { r.stop(); } catch (e) {}
-  };
-  r.onresult = e => {
-    if (done) return;
-    const all = [...e.results], final = all.every(x => x.isFinal);
-    const options = all.length === 1 ? [...all[0]].map(x => x.transcript) : [all.map(x => x[0].transcript).join(' ')];
-    const text = options.sort((x, y) => score(line.t, y) - score(line.t, x))[0].trim();
-    if (text) best = text;
-    log.push(final ? 'final' : 'part');
-    if (best && (final || asked)) return show();
-    out.textContent = 'عم بسمعك... ' + best;
-    clearTimeout(quiet); if (best) quiet = setTimeout(r.finish, 1800);
-  };
-  r.onspeechend = () => log.push('speechend');
-  r.onerror = e => {
-    log.push('error:' + e.error);
-    if (best) show(); else if (e.error === 'aborted') nothing();
-    else end(ERR[e.error] || 'صار خطأ: ' + e.error, 'error: ' + e.error);
-  };
-  r.onend = () => { free(); log.push('end'); if (best) show(); else nothing(); };
-  const limit = setTimeout(r.finish, 10000);
-  active = r; btn.textContent = 'وقّف'; out.textContent = 'احكي هلأ! عم بسمعك...';
-  try { r.start(); } catch (e) { log.push('start:' + e.name); nothing(); }
-}
-
-LINES.forEach((line, i) => {
-  const lang = line.l.slice(0, 2), text = `<div class="f" dir="ltr" lang="${lang}">${line.t}</div>`;
-  const a = document.createElement('div'); a.className = 'item';
-  a.innerHTML = `${text}<div class="c">${line.p}</div><div class="c m">${line.ar}</div>
-    <div class="row"><button class="main">اسمع</button><button>ببطء</button></div>
-    <div class="row">${RATE.map(x => `<button aria-pressed="false">${x}</button>`).join('')}</div>`;
-  const b = [...a.querySelectorAll('button')];
-  b[0].onclick = () => speak(line, 1); b[1].onclick = () => speak(line, 0.6);
-  b.slice(2).forEach((x, n) => x.onclick = () => {
-    b.slice(2).forEach(y => y.setAttribute('aria-pressed', y === x)); res.say[i] = RATE_EN[n]; report();
-  });
-  $('say').append(a);
-
-  const h = document.createElement('div'); h.className = 'item';
-  h.innerHTML = `${text}<div class="c" style="font-size:20px">${line.p}</div><div class="c m">${line.ar}</div>
-    <div class="row"><button>اسمع</button><button>ببطء</button></div><div class="row"><button class="main">احكي</button></div><div class="out" aria-live="polite"></div>`;
-  const [h1, h2, hb] = h.querySelectorAll('button');
-  h1.onclick = () => speak(line, 1); h2.onclick = () => speak(line, 0.6);
-  hb.onclick = () => listen(i, hb, h.querySelector('.out'));
-  $('hear').append(h);
-});
-
-let mr = null;
-$('rec').onclick = async () => {
-  if (mr) return mr.stop();
-  const out = $('recOut');
-  if (active) active.finish();
-  try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true }), parts = [];
-    mr = new MediaRecorder(stream);
-    mr.ondataavailable = e => parts.push(e.data);
-    mr.onstop = () => {
-      stream.getTracks().forEach(t => t.stop());
-      $('play').src = URL.createObjectURL(new Blob(parts, { type: mr.mimeType })); $('play').hidden = false;
-      res.rec = 'ok ' + mr.mimeType; mr = null; $('rec').textContent = 'سجّل كمان مرة'; out.textContent = 'خلص. اسمع تسجيلك:'; report();
-    };
-    mr.start(); $('rec').textContent = 'وقّف التسجيل'; out.textContent = 'عم بسجّل...';
-    const mine = mr; setTimeout(() => { if (mr === mine) mr.stop(); }, 15000);
-  } catch (e) { mr = null; res.rec = 'error: ' + e.name; out.textContent = 'ما زبط التسجيل: ' + e.name; report(); }
-};
-
-function report() {
-  const home = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
-  $('report').value = [
-    'Dobry check v4', navigator.userAgent, 'home screen: ' + (home ? 'yes' : 'no'),
-    'ru voices: ' + (voices.filter(v => langOf(v).startsWith('ru')).map(v => v.name).join(', ') || 'none'),
-    'speech to text: ' + (SR ? 'yes' : 'no'),
-    ...LINES.map((l, i) => `${i + 1}. ${l.t}\n   sound: ${res.say[i] || '-'}\n   mic: ${res.hear[i] || '-'}`),
-    'recording: ' + res.rec,
-  ].join('\n');
-}
-$('copy').onclick = async () => {
-  try { await navigator.clipboard.writeText($('report').value); $('copyOut').textContent = 'انتسخت ✓'; }
-  catch (e) { $('report').focus(); $('report').select(); $('copyOut').textContent = 'انسخ النص المحدد بإيدك.'; }
-};
-if (synth) synth.onvoiceschanged = loadVoices;
-loadVoices();
-</script>
+<body data-bg="beige">
+<div id="app"></div>
+<script src="data.js"></script><script src="core.js"></script><script src="app.js"></script>
 </body>
 </html>
