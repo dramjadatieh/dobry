@@ -44,7 +44,7 @@
   function grade(p, k, result, today) { // good = first try, ok = second try, bad = needed the answer
     const old = p.cards[k], box = old ? old.box : 0;
     const n = result === 'good' ? Math.min(box + 1, GAP.length - 1) : result === 'ok' ? Math.min(box, 1) : 0;
-    p.cards[k] = { box: n, due: add(today, GAP[n]), seen: (old ? old.seen : 0) + 1 };
+    p.cards[k] = { box: n, due: add(today, GAP[n]), seen: (old ? old.seen : 0) + 1, at: Math.max(Date.now(), old && old.at ? old.at + 1 : 0) };
   }
   function streak(p, today) { let n = 0, k = p.days[today] ? today : add(today, -1); while (p.days[k]) { n++; k = add(k, -1); } return n; }
   const due = (p, today) => Object.keys(p.cards).filter(k => p.cards[k].due <= today).sort((a, b) => p.cards[a].box - p.cards[b].box || (p.cards[a].due < p.cards[b].due ? -1 : 1));
@@ -81,5 +81,25 @@
     && Object.entries(p.cards).every(([k, c]) => /^(ru|en|hear):[\w-]+$/.test(k) && c && Number.isInteger(c.box) && c.box >= 0 && c.box < GAP.length && /^\d{4}-\d\d-\d\d$/.test(c.due))
     && Object.keys(p.days).every(k => /^\d{4}-\d\d-\d\d$/.test(k))
     && p.tests.every(t => t && /^\d{4}-\d\d-\d\d$/.test(t.date) && [t.say, t.hear].every(a => Array.isArray(a) && a.length === 2 && a.every(Number.isInteger)));
-  root.Core = { words, compare, best, hint, key, add, between, week, fresh, grade, streak, due, plan, build, test, testIn, valid, shuffle, GAP };
+  // ---- two devices: every card, day and test is compared on its own, so nothing learned on either is lost ----
+  const RANK = { listen: 1, hard: 2, review: 3, test: 4, new: 5 };
+  const newer = (a, b) => !b || (a.at || 0) > (b.at || 0) || ((a.at || 0) === (b.at || 0) && (a.seen || 0) > (b.seen || 0));
+  const list = t => Object.entries(t || {}).map(([date, x]) => ({ date, ...x }));
+  const readable = r => valid({ v: 1, cards: r.cards || {}, days: r.days || {}, tests: list(r.tests) });
+  function merge(p, r) { // bring the other device's progress into p
+    for (const k in r.cards) if (newer(r.cards[k], p.cards[k])) p.cards[k] = { ...r.cards[k] };
+    for (const k in r.days) if ((RANK[r.days[k]] || 0) > (RANK[p.days[k]] || 0)) p.days[k] = r.days[k];
+    for (const t of list(r.tests)) if (!p.tests.some(x => x.date === t.date)) p.tests.push(t);
+    p.tests.sort((a, b) => a.date < b.date ? -1 : 1); return p;
+  }
+  function patch(p, r) { // only what p knows better than the server, or null
+    const o = { cards: {}, days: {}, tests: {} };
+    for (const k in p.cards) if (newer(p.cards[k], (r.cards || {})[k])) o.cards[k] = { ...p.cards[k] };
+    for (const k in p.days) if ((RANK[p.days[k]] || 0) > (RANK[(r.days || {})[k]] || 0)) o.days[k] = p.days[k];
+    for (const t of p.tests) if (!(r.tests || {})[t.date]) o.tests[t.date] = { say: t.say, hear: t.hear };
+    for (const k in o) if (!Object.keys(o[k]).length) delete o[k];
+    if (p.session && (p.sessionAt || 0) > (r.sessionAt || 0)) { o.session = JSON.stringify(p.session); o.sessionAt = p.sessionAt; }
+    return Object.keys(o).length ? { v: 1, ...o } : null;
+  }
+  root.Core = { merge, patch, readable, words, compare, best, hint, key, add, between, week, fresh, grade, streak, due, plan, build, test, testIn, valid, shuffle, GAP };
 })(typeof window === 'undefined' ? module.exports : window);

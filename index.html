@@ -8,8 +8,8 @@
 <title>دوبري دِن</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap">
 <style>
+@font-face { font-family:Tajawal; src:url(Tajawal-Medium.ttf); font-weight:400 500; font-display:swap; } @font-face { font-family:Tajawal; src:url(Tajawal-Bold.ttf); font-weight:700; font-display:swap; }
 * { box-sizing:border-box; }
 html,body { height:100%; } body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.55 Tajawal, system-ui, sans-serif; -webkit-tap-highlight-color:transparent; }
 #app { height:100dvh; }
@@ -91,19 +91,18 @@ h2 { font-size:19px; margin:0 0 6px; } p { margin:0 0 8px; } .mut { color:var(--
   .toast { inset-inline:auto; right:50%; transform:translateX(50%); bottom:30px; padding-inline:26px; }
 }
 button:disabled { opacity:.5; cursor:default; }
-.bar { padding-top:max(14px, env(safe-area-inset-top)); } .nav { padding-bottom:env(safe-area-inset-bottom); }
+.bar { padding-top:calc(14px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px))); } .nav { padding-bottom:var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)); }
 .steps span { flex:1; border-top:5px solid var(--line); padding:6px 0; font-size:14px; text-align:center; color:var(--mut); }
 .opts { display:grid; gap:10px; margin-top:12px; } .opts button { border:1.5px solid var(--ink); border-radius:14px; min-height:54px; padding:8px 14px; font-weight:700; }
 .opts .right { background:var(--act); color:var(--on); } .opts .wrong { border-color:var(--bad); color:var(--bad); }
 .link { text-decoration:underline; min-height:44px; padding:6px 12px; color:var(--mut); }
 .let { display:flex; flex-wrap:wrap; gap:7px; margin-top:6px; } .let span { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:3px 11px; } .let b { font-size:20px; }
-textarea { width:100%; min-height:84px; border:1.5px solid var(--mut); border-radius:12px; background:var(--card); color:inherit; font:14px monospace; direction:ltr; padding:8px; }
 .keys button:active { background:var(--act); color:var(--on); }
 @media (min-width:900px) { .over > div { max-width:600px; } }
 </style>
 </head>
 <body data-bg="beige">
 <div id="app"></div>
-<script src="data.js"></script><script src="core.js"></script><script src="app.js"></script>
+<script src="data.js"></script><script src="core.js"></script><script src="app.js"></script><script type="module" src="sync.js"></script>
 </body>
 </html>
